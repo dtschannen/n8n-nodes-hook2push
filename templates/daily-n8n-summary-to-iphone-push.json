@@ -1,0 +1,261 @@
+{
+  "name": "Send a daily iPhone push with a summary of failed n8n executions with hook2push",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nFor people who run n8n and want one short report a day. Every morning this workflow asks your n8n instance for the failed executions of the last 24 hours, counts them by workflow and sends the result as a push notification to your iPhone, iPad or Mac. The three workflows with the most failures are in the notification, and the full list is in its details.\n\nYou also get the push when nothing failed. A morning without a push tells you that n8n itself did not run.\n\n### Setup\n1. Install the [hook2push app](https://apps.apple.com/app/id6839265008), create an endpoint and switch it to **Secured**, so that the URL alone cannot send anything.\n2. Paste the endpoint URL into `endpointUrl` in the **Settings** node.\n3. In **Send push (hook2push)**, create a **Header Auth** credential with the name `Authorization` and the value `Bearer whsec_...` (the secret of the endpoint).\n4. In n8n, open **Settings > n8n API** and create an API key that may list executions and workflows. Connect it in both **n8n** nodes.\n5. Set `n8nUrl` in **Settings** to the address of your n8n.\n6. Execute the workflow and check your phone. Then publish the workflow.\n\n### Customization\nChange the time in the trigger and `hours` in **Settings**, for example to 168 for a weekly report.\n\n### Limits\nThe n8n API is not available in the free trial of n8n Cloud. Only executions that n8n saves are counted, and at most the newest 250. The time follows the timezone of the workflow. hook2push is for Apple devices.",
+        "height": 680,
+        "width": 500
+      },
+      "id": "15604310-771d-593f-bf17-ddfc09e844f5",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Start once a day\nThe trigger uses the timezone of the workflow.",
+        "height": 400,
+        "width": 400,
+        "color": 7
+      },
+      "id": "a79b1514-9406-52a4-b3e7-04561bdfdb46",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Read from the n8n API\nThe executions contain only workflow IDs, so the names are loaded as well.",
+        "height": 400,
+        "width": 400,
+        "color": 7
+      },
+      "id": "8c16b50a-bfff-55c3-a50c-3e61b332af94",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        380,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Summarize and send\nOne push a day, also when nothing failed.",
+        "height": 400,
+        "width": 460,
+        "color": 7
+      },
+      "id": "dc92851c-3c47-58b2-88c9-a465c0f06216",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "name": "Every morning at 8",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "699e2668-b642-57d3-bba6-824a494241f1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91d37b5d-988f-5ee9-8a7b-55ee9fffa568",
+              "name": "endpointUrl",
+              "type": "string",
+              "value": "https://hook2push.com/h/YOUR_TOKEN"
+            },
+            {
+              "id": "ce8daec0-fe16-582f-86f9-e1fd8fa90bc3",
+              "name": "hours",
+              "type": "number",
+              "value": 24
+            },
+            {
+              "id": "c9660102-0447-5b94-b3cc-4660bcdd2eb7",
+              "name": "n8nUrl",
+              "type": "string",
+              "value": "https://n8n.example.com"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "de9bbdcd-84cf-5012-bbc3-bc26cecc7775"
+    },
+    {
+      "parameters": {
+        "resource": "execution",
+        "operation": "getAll",
+        "returnAll": false,
+        "limit": 250,
+        "filters": {
+          "status": "error"
+        },
+        "options": {}
+      },
+      "name": "Get failed executions",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "alwaysOutputData": true,
+      "id": "dce7b770-5001-5793-aee8-8944ce15c145"
+    },
+    {
+      "parameters": {
+        "resource": "workflow",
+        "operation": "getAll",
+        "returnAll": true,
+        "filters": {}
+      },
+      "name": "Get workflow names",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ],
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "id": "451341b2-2f9b-5b9b-81d5-020233263f7e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { hours, n8nUrl } = $('Settings').first().json;\nconst since = Date.now() - hours * 60 * 60 * 1000;\nconst names = Object.fromEntries($input.all().map(({ json }) => [json.id, json.name]));\n\nconst executions = $('Get failed executions').all().map(({ json }) => json).filter((execution) => execution.id);\nconst failed = executions.filter((execution) => new Date(execution.startedAt).getTime() >= since);\n// The list holds the newest 250 failures. When all of them are recent, there can be more.\nconst total = executions.length === 250 && failed.length === 250 ? 'At least 250' : String(failed.length);\n\nconst counts = {};\nfor (const { workflowId } of failed) counts[workflowId] = (counts[workflowId] ?? 0) + 1;\nconst lines = Object.entries(counts)\n  .sort((a, b) => b[1] - a[1])\n  .map(([id, count]) => `${names[id] ?? `Workflow ${id}`}: ${count}`);\n\nreturn [{\n  json: {\n    title: failed.length ? `n8n: ${total} failed ${failed.length === 1 ? 'run' : 'runs'}` : 'n8n: no failed runs',\n    body: failed.length ? lines.slice(0, 3).join(', ') : `Nothing failed in the last ${hours} hours`,\n    link: `${n8nUrl.replace(/\\/+$/, '')}/home/executions`,\n    tag: 'n8n-daily',\n    details: lines.length ? `Failed runs in the last ${hours} hours\\n\\n${lines.join('\\n')}` : undefined,\n  },\n}];\n"
+      },
+      "name": "Count failures by workflow",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "cdf43782-d47c-528e-878a-ffd73517448b"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.endpointUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, body: $json.body, url: $json.link, tag: $json.tag, details: $json.details }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Send push (hook2push)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "id": "aa6b364d-7fee-59c8-bd68-d01231c6e340"
+    }
+  ],
+  "connections": {
+    "Every morning at 8": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get failed executions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get failed executions": {
+      "main": [
+        [
+          {
+            "node": "Get workflow names",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get workflow names": {
+      "main": [
+        [
+          {
+            "node": "Count failures by workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count failures by workflow": {
+      "main": [
+        [
+          {
+            "node": "Send push (hook2push)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

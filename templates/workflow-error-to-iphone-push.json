@@ -1,0 +1,213 @@
+{
+  "name": "Send an iPhone push when an n8n workflow fails with hook2push",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nFor anyone who runs n8n workflows that nobody watches. When one of your workflows fails, you get a push notification on your iPhone, iPad or Mac with the workflow, the node and the error message. Tapping it opens the failed execution in n8n. The whole message and its description are in the details of the notification.\n\nA workflow that fails every minute would flood your phone. You therefore get at most one push per workflow in each window of 15 minutes.\n\n### Setup\n1. Install the [hook2push app](https://apps.apple.com/app/id6839265008), create an endpoint and switch it to **Secured**, so that the URL alone cannot send anything.\n2. Paste the endpoint URL into `endpointUrl` in the **Settings** node.\n3. In **Send push (hook2push)**, create a **Header Auth** credential with the name `Authorization` and the value `Bearer whsec_...` (the secret of the endpoint).\n4. Execute the workflow to send yourself an example, then publish it. n8n 3 does not start an unpublished error workflow.\n5. In each workflow you want to watch, open the workflow settings and select this one as the **Error workflow**.\n\n### Customization\nChange `quietMinutes` in **Settings** to get repeats earlier or later.\n\n### Limits\nn8n starts error workflows only for automatic runs, not for manual ones. The link works when n8n is reachable over https and saves failed executions. Error messages can contain data from your workflows, and this data is sent to hook2push. hook2push is for Apple devices. Its Free plan delivers 100 pushes a month.",
+        "height": 700,
+        "width": 500
+      },
+      "id": "9f3f6146-3b02-5302-802a-b673909db34b",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Receive the failure\nRuns for every workflow that uses this one as its error workflow.",
+        "height": 400,
+        "width": 400,
+        "color": 7
+      },
+      "id": "da572305-cc81-5074-bcd4-4a5e2b5ef3eb",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Build the message and limit repeats\nOne push per workflow in each window of `quietMinutes`.",
+        "height": 400,
+        "width": 400,
+        "color": 7
+      },
+      "id": "697f130d-b55a-51fd-a28d-d2d4e5ea7d50",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        380,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send the push\nTries 3 times.",
+        "height": 400,
+        "width": 240,
+        "color": 7
+      },
+      "id": "3e8c781a-3434-5d21-82a1-e869ed701a72",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -200
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "When a workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "41fd9d61-aeac-5b0a-9384-a306bbdfe187"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91d37b5d-988f-5ee9-8a7b-55ee9fffa568",
+              "name": "endpointUrl",
+              "type": "string",
+              "value": "https://hook2push.com/h/YOUR_TOKEN"
+            },
+            {
+              "id": "eb3307b8-b4e0-5077-a7c6-1c5d1ce2517c",
+              "name": "quietMinutes",
+              "type": "number",
+              "value": 15
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "cc8607ef-53d7-5645-b84e-3733a5570bf8"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// n8n sends \"execution\" when a run fails and \"trigger\" when a trigger cannot start.\nconst { workflow, execution, trigger } = $json;\nconst error = execution?.error ?? trigger?.error ?? {};\nconst node = execution?.lastNodeExecuted ?? error.node?.name ?? 'Trigger';\nconst message = error.message ?? 'No error message';\n\nreturn {\n  json: {\n    workflowId: workflow.id,\n    title: `Failed: ${workflow.name}`,\n    body: `${node}: ${message}`,\n    link: execution?.url,\n    tag: 'n8n-errors',\n    details: [\n      `Workflow: ${workflow.name}`,\n      `Node: ${node}`,\n      `Execution: ${execution?.id ?? 'not saved'}`,\n      `Mode: ${execution?.mode ?? trigger?.mode ?? 'unknown'}`,\n      '',\n      message,\n      error.description ?? '',\n    ].join('\\n'),\n  },\n};\n"
+      },
+      "name": "Build the message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "f9789542-0cac-550b-9f8a-2782f5598eba"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.workflowId }}-{{ Math.floor($now.toMillis() / ($('Settings').first().json.quietMinutes * 60000)) }}",
+        "options": {}
+      },
+      "name": "Skip repeats of the same workflow",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "659ecff6-db6d-523a-8e26-b5f77078070f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.endpointUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, body: $json.body, url: $json.link, tag: $json.tag, details: $json.details }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Send push (hook2push)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "id": "f69d4c11-e78e-583c-a2f7-475562478b3c"
+    }
+  ],
+  "connections": {
+    "When a workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Build the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the message": {
+      "main": [
+        [
+          {
+            "node": "Skip repeats of the same workflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeats of the same workflow": {
+      "main": [
+        [
+          {
+            "node": "Send push (hook2push)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

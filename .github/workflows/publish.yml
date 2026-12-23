@@ -1,0 +1,41 @@
+# Publishes the package to npm with a provenance statement when a version tag such as 0.1.0 is pushed.
+# n8n verifies only packages that are published this way.
+#
+# npm trusts this workflow through OIDC, so there is no npm token in this repository. Set it up once on npmjs.com:
+# package settings > Trusted Publisher > GitHub Actions, workflow filename publish.yml, allow "npm publish".
+#
+# To release, run "npm run release" locally. It bumps the version, updates the changelog, commits, tags and pushes.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+
+jobs:
+  publish:
+    name: Publish to npm
+    runs-on: ubuntu-latest
+
+    permissions:
+      # Required for trusted publishing and for the provenance statement.
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+
+      - name: Install dependencies
+        run: 'npm ci'
+
+      - name: Test
+        run: 'npm test'
+
+      - name: Lint, build and publish
+        run: 'npm run release'

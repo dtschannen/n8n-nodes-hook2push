@@ -1,0 +1,29 @@
+{
+	"node": "n8n-nodes-hook2push.hook2push",
+	"nodeVersion": "1.0",
+	"codexVersion": "1.0",
+	"categories": ["Communication", "Productivity"],
+	"alias": [
+		"push",
+		"notification",
+		"notify",
+		"alert",
+		"iphone",
+		"ipad",
+		"mac",
+		"ios",
+		"apple watch"
+	],
+	"resources": {
+		"credentialDocumentation": [
+			{
+				"url": "https://github.com/dtschannen/n8n-nodes-hook2push#credentials"
+			}
+		],
+		"primaryDocumentation": [
+			{
+				"url": "https://github.com/dtschannen/n8n-nodes-hook2push#readme"
+			}
+		]
+	}
+}

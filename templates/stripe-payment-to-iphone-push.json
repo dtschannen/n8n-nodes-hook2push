@@ -1,0 +1,261 @@
+{
+  "name": "Send an iPhone push for each Stripe payment with hook2push",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nFor founders and shop owners who want to see each sale on their phone. When a payment succeeds in Stripe, this workflow sends a push notification to your iPhone, iPad or Mac with the amount, the currency and the description. Tapping it opens the payment in the Stripe dashboard.\n\nStripe can deliver the same event more than once, so repeated events are dropped. Payments below your minimum amount are dropped as well. Test payments get the tag `test-payments`, which you can switch off in the app.\n\n### Setup\n1. Install the [hook2push app](https://apps.apple.com/app/id6839265008), create an endpoint and switch it to **Secured**, so that the URL alone cannot send anything.\n2. Paste the endpoint URL into `endpointUrl` in the **Settings** node.\n3. In **Send push (hook2push)**, create a **Header Auth** credential with the name `Authorization` and the value `Bearer whsec_...` (the secret of the endpoint).\n4. In the trigger, connect your Stripe credential. n8n creates the webhook in Stripe when you publish the workflow.\n5. Make a payment in Stripe test mode and check your phone.\n\n### Customization\nRaise `minimumAmount` in **Settings** to hear only about larger payments. The number is compared in the currency of each payment.\n\n### Limits\nhook2push is for Apple devices. Its Free plan delivers 100 pushes a month. Later ones are stored in the app without a push.",
+        "height": 660,
+        "width": 500
+      },
+      "id": "dd21c2a4-526e-5b7c-b62e-a95004ab2144",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Receive each payment once\nStripe repeats an event when it gets no answer. The event ID identifies repeats.",
+        "height": 400,
+        "width": 620,
+        "color": 7
+      },
+      "id": "0dd845d4-0c16-51a6-a805-06f92d896d54",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Build the message\nConverts the amount from the smallest unit and drops small payments.",
+        "height": 400,
+        "width": 400,
+        "color": 7
+      },
+      "id": "e40f66a9-2910-5a32-b1c5-dab6c9ca3151",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send the push\nTries 3 times.",
+        "height": 400,
+        "width": 240,
+        "color": 7
+      },
+      "id": "a23ffe00-7196-58e7-9130-b825de675a1f",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "events": [
+          "payment_intent.succeeded"
+        ]
+      },
+      "name": "Payment succeeded in Stripe",
+      "type": "n8n-nodes-base.stripeTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "eba23458-0043-5ac9-8979-3299cf5ac5e4"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91d37b5d-988f-5ee9-8a7b-55ee9fffa568",
+              "name": "endpointUrl",
+              "type": "string",
+              "value": "https://hook2push.com/h/YOUR_TOKEN"
+            },
+            {
+              "id": "3f1e97c1-3b05-576b-b0fe-86740184726e",
+              "name": "minimumAmount",
+              "type": "number",
+              "value": 0
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "af1d1922-5ad4-592e-8a00-cd9b14d8228b"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id }}",
+        "options": {}
+      },
+      "name": "Skip repeated Stripe events",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "70a73bcf-e1da-575b-ad5a-5cd56b804500"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Stripe sends amounts in the smallest unit of the currency: https://docs.stripe.com/currencies\nconst noDecimals = ['bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga', 'pyg', 'rwf', 'vnd', 'vuv', 'xaf', 'xof', 'xpf'];\nconst threeDecimals = ['bhd', 'jod', 'kwd', 'omr', 'tnd'];\n\nconst payment = $json.data.object;\nconst decimals = noDecimals.includes(payment.currency) ? 0 : threeDecimals.includes(payment.currency) ? 3 : 2;\nconst amount = payment.amount_received / 10 ** decimals;\n\nreturn {\n  json: {\n    amount,\n    title: `Payment: ${amount.toFixed(decimals)} ${payment.currency.toUpperCase()}`,\n    body: payment.description || 'A payment succeeded in Stripe',\n    link: `https://dashboard.stripe.com/${payment.livemode ? '' : 'test/'}payments/${payment.id}`,\n    tag: payment.livemode ? 'payments' : 'test-payments',\n    details: [\n      `Payment: ${payment.id}`,\n      `Customer: ${payment.customer || 'guest'}`,\n      `Time: ${new Date(payment.created * 1000).toISOString()}`,\n    ].join('\\n'),\n  },\n};\n"
+      },
+      "name": "Format the payment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "6b724811-3097-58a2-9868-cf7262497c0a"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0ddbeaff-28de-56f5-a871-c2fae5513787",
+              "leftValue": "={{ $json.amount }}",
+              "rightValue": "={{ $('Settings').first().json.minimumAmount }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is at least the minimum amount",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "6b2b0575-ee96-59e9-9c39-3b5cdfbabbe6"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.endpointUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, body: $json.body, url: $json.link, tag: $json.tag, details: $json.details }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Send push (hook2push)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "id": "c332e0e9-e390-539c-a1c4-bc5205c6aa0c"
+    }
+  ],
+  "connections": {
+    "Payment succeeded in Stripe": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Skip repeated Stripe events",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip repeated Stripe events": {
+      "main": [
+        [
+          {
+            "node": "Format the payment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format the payment": {
+      "main": [
+        [
+          {
+            "node": "Is at least the minimum amount",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is at least the minimum amount": {
+      "main": [
+        [
+          {
+            "node": "Send push (hook2push)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

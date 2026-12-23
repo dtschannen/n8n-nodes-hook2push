@@ -1,0 +1,238 @@
+{
+  "name": "Send an iPhone push for each new lead from an n8n form with hook2push",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nFor small teams that want to answer new leads quickly. This workflow hosts a contact form. When someone submits it, you get a push notification on your iPhone, iPad or Mac with the company, the name and the start of the message. The whole message and the email address are in the details of the notification.\n\nLeads with a company email address get the tag `leads-business`, the others `leads-private`. In the app you can switch the push off for one of the two tags and still find these leads in the inbox. A form that is submitted twice with the same text sends one push.\n\n### Setup\n1. Install the [hook2push app](https://apps.apple.com/app/id6839265008), create an endpoint and switch it to **Secured**, so that the URL alone cannot send anything.\n2. Paste the endpoint URL into `endpointUrl` in the **Settings** node.\n3. In **Send push (hook2push)**, create a **Header Auth** credential with the name `Authorization` and the value `Bearer whsec_...` (the secret of the endpoint).\n4. Set `openOnTap` in **Settings** to the page that opens when you tap the notification, for example your CRM.\n5. Execute the workflow, fill in the form and check your phone. Publish the workflow to use the production URL of the form.\n\n### Customization\nReplace the form with the trigger of your form tool and map its fields to `Name`, `Email`, `Company` and `Message`.\n\n### Limits\nThis workflow does not store leads. Add a node for your CRM or a table before the push. hook2push is for Apple devices. Its Free plan delivers 100 pushes a month.",
+        "height": 680,
+        "width": 500
+      },
+      "id": "94b859b8-87e8-5d26-a773-b76467f7a68c",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Receive each lead once\nThe email address and the message identify a form that was sent twice.",
+        "height": 400,
+        "width": 620,
+        "color": 7
+      },
+      "id": "84a8face-b66e-5dff-83ba-c33e0e9663ba",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Sort the lead\nThe tag decides if you get a push or only an inbox entry.",
+        "height": 400,
+        "width": 200,
+        "color": 7
+      },
+      "id": "24dbffe5-b678-55ef-ad0f-00336bcf58b8",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Send the push\nTries 3 times.",
+        "height": 400,
+        "width": 240,
+        "color": 7
+      },
+      "id": "080dc966-40fc-5124-a73c-8e0719bb3974",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        820,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "Contact us",
+        "formDescription": "Tell us what you need. We answer within one working day.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Company"
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Contact form submitted",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "8170fb6e-ab53-520b-8b2d-2001f5e7afa8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "91d37b5d-988f-5ee9-8a7b-55ee9fffa568",
+              "name": "endpointUrl",
+              "type": "string",
+              "value": "https://hook2push.com/h/YOUR_TOKEN"
+            },
+            {
+              "id": "5ba1b33e-1cd1-54b6-8d03-7b4d9b2283fd",
+              "name": "openOnTap",
+              "type": "string",
+              "value": "https://example.com/leads"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "1bcac2ae-4b66-5585-b9fc-0f7bc036331c"
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.Email.toLowerCase() }}-{{ $json.Message.trim() }}",
+        "options": {}
+      },
+      "name": "Skip resubmitted forms",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "id": "731cbb3d-cdeb-5ba4-a8b0-cb47b036a166"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Extend this list with the private email providers your customers use.\nconst privateDomains = ['gmail.com', 'googlemail.com', 'icloud.com', 'me.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'gmx.com', 'gmx.net', 'gmx.ch', 'gmx.de', 'proton.me', 'bluewin.ch'];\n\nconst { Name: name, Email: email, Company: company, Message: message } = $json;\nconst domain = email.split('@').pop().toLowerCase();\nconst isBusiness = !privateDomains.includes(domain);\n\nreturn {\n  json: {\n    title: `New lead: ${company || (isBusiness ? domain : name)}`,\n    body: `${name}: ${message.trim().slice(0, 200)}`,\n    link: $('Settings').first().json.openOnTap,\n    tag: isBusiness ? 'leads-business' : 'leads-private',\n    details: [`Name: ${name}`, `Email: ${email}`, `Company: ${company || 'not given'}`, '', message.trim()].join('\\n'),\n  },\n};\n"
+      },
+      "name": "Sort leads by email domain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "id": "d1a31f84-e7be-5588-a7fa-5bdbdd11afca"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.endpointUrl }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ title: $json.title, body: $json.body, url: $json.link, tag: $json.tag, details: $json.details }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "name": "Send push (hook2push)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "id": "357c70da-8bcc-5231-ab58-73f06fedb976"
+    }
+  ],
+  "connections": {
+    "Contact form submitted": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Skip resubmitted forms",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip resubmitted forms": {
+      "main": [
+        [
+          {
+            "node": "Sort leads by email domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort leads by email domain": {
+      "main": [
+        [
+          {
+            "node": "Send push (hook2push)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
